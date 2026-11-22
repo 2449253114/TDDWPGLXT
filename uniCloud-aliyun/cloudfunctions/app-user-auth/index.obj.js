@@ -2,8 +2,9 @@
 // jsdoc语法提示教程：https://ask.dcloud.net.cn/docs/#//ask.dcloud.net.cn/article/129
 
 const {
-	userCollection, dbCmd
-} = require('./common/constants')
+	STATE_CODE,
+	createResponse
+} = require('./common/response')
 
 const {
   verifyOaidLogin,
@@ -13,7 +14,6 @@ const {
 const {
   getUserInfo,
   updateUserInfo,
-  bindInvitation,
   invitationRecords,
   myInviterInfo,
   addPurchase,
@@ -44,12 +44,11 @@ module.exports = {
 		
 		
 		// 2024-0602起，每日仅1次免费观看，不能让白嫖用户白嫖的太快，那样的话，压根不充钱或不拉人头，肯定不行，会亏死的
-		// 2024-1028起，已配置云函数定时任务，每周一至周三的凌晨2点执行。
-		const resopnse = await userCollection.update({
-			surplus_movie_count: 1, // 今日剩于3次观看次数
-			daily_movie_count: 1 // 每日观看次数
-		})
-		return resopnse
+		// 2024-1028起，已配置云函数定时任务（package.json 的 triggers），每周一至周三的凌晨2点执行。
+		// 新版上线后旧版停止刷新免费观看次数：定时器仍会触发，但这里不再修改任何数据。
+		// 触发器配置保持不变，不依赖 HBuilderX 上传时是否会同步删除云端触发器。
+		console.log('旧版已停止每周刷新免费观看次数，本次不修改数据')
+		return { skipped: true }
 		
 		
 		/* 
@@ -108,14 +107,13 @@ module.exports = {
 	
 	
 	/**
-	 * 绑定邀请关系
-	 * @url POST /api/users/bind-invitation
- 	 * @param {Object}  params
- 	 * @param {String} 	params.inviteCode 用户输入的邀请码（邀请人的邀请码）
- 	 * @param {String} 	params.userId 当前用户的ID
- 	 * @returns {Object} 返回绑定结果
+	 * 绑定邀请关系：新版上线后已停用，固定返回失败，不读请求、不查库、不绑定关系也不发会员
+	 * 原实现（module/user/invitation/bind-Invitation.js）给双方各加 3 天会员、邀请满 50 人送永久会员，
+	 * 是旧版新发会员的来源之一。保留路由，给旧版 App 一个明确提示（App 会把 message 原样 toast）
 	 */
-	'bind-invitation': bindInvitation,
+	'bind-invitation': function () {
+		return createResponse(STATE_CODE.FAIL, "旧版已停止邀请奖励，请更新到新版熊多多");
+	},
 
 
 	/**

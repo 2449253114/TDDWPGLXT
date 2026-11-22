@@ -108,7 +108,7 @@ module.exports = async function() {
 		const currentTime = Date.now()
 
 		// 定义接口启用时间的变量，示例：表示2024年8月3日06:00:00的时间戳
-		const activationTime = 1798732799000; // 1739579400000 = 2026-12-31 23:59:59
+		const activationTime = 1830268799000; // 北京时间 2027-12-31 23:59:59，到点后不再显示公告
 		
 		// 如果当前时间currentTime 大于 接口启用时间activationTime，则不显示公告。
 		
@@ -124,10 +124,12 @@ module.exports = async function() {
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
 			// temporaryData.thumburl_persistent =
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
+			// 新版上线海报（1080×1460）：上线当天在旧空间云存储的 shoudong-uploads 目录下按这个文件名手动上传，
+			// 上传后先在浏览器打开地址确认能看到海报，再上传本云函数。原图是人工充值公告 manual_recharge_notice_white_2.jpg
 			temporaryData.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/manual_recharge_notice_white_2.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.jpg"
 			temporaryData.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/manual_recharge_notice_white_2.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.jpg"
 			temporaryData.category = 3 // 类型为3就不会显示 开始播放按钮 了
 			temporaryData.file_type = "image"
 			temporaryData.create_time = currentTime
@@ -135,8 +137,9 @@ module.exports = async function() {
 			if (fetchMethod == "randomSample") {
 				temporaryData.album_info.title = "临时公告";
 				temporaryData.album_info.person_info.name = "临时公告";
-				temporaryData.extra_info.height = "358";
-				temporaryData.extra_info.width = "390";
+				// 与海报原图尺寸一致，App 按 width / height 计算卡片宽高比
+				temporaryData.extra_info.height = "1460";
+				temporaryData.extra_info.width = "1080";
 				temporaryData.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
 			}
 			

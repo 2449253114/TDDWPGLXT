@@ -136,8 +136,9 @@ module.exports = async function() {
 		//payResult: payResult
 	}
 	
+	// 新版上线后旧版停止开通会员。旧版 App 只在 code 为 1 时 toast 提示，其他值静默，所以必须保持 1
 	let pay_codes = 1 // 0：成功 1：失败
-	let pay_msgs = "暂停直充，请使用人工充值"
+	let pay_msgs = "旧版已停止开通会员，请更新到新版熊多多"
 	
 	return createResponse(pay_codes, pay_msgs, datas);
 	

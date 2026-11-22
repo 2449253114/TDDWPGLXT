@@ -272,14 +272,7 @@ module.exports = async function() {
 		}
 
 		// 2. 开始注册（一键登录不用填写邀请码，邀请码在其他页面单独填写）
-
-		// 注册用户之前先计算赠送1天会员的到期时间（从当前时间开始计算新的到期时间）
-		let newExpireDate = Date.now();
-			// 要增加的VIP天数
-			daysToAdd = 1;
-			// 计算新的VIP到期时间
-		    newExpireDate += daysToAdd * 24 * 60 * 60 * 1000;
-		
+		// 新版上线后旧版仍开放注册：新版 apk 覆盖下载地址前装了旧版的人，要能注册进入首页，点顶部更新条去下载新版。
 
 		// 注册用户结果
 		let registerUserResult = await userCollection.add({ // 注册 - 新增用户
@@ -291,11 +284,9 @@ module.exports = async function() {
 			surplus_movie_count: 3,// 当日剩余观看次数
 			score: 0,
 			coin: 0,
-			// 更新注册用户的VIP状态和到期时间
-			//vip: false,// 注册赠送，2024-0517-起暂停赠送7天VIP
-			vip: true,// 注册赠送，2024-0106-起赠送1天VIP
-			vip_expire_date: newExpireDate,// 注册赠送（2025-0106起赠送1天VIP）
-			//vip_expire_date: 0,// 注册赠送，2024-0517-起暂停赠送7天VIP
+			// 新版上线后旧版注册不再赠送会员（此前赠送 1 天）
+			vip: false,
+			vip_expire_date: 0,
 			vip_level: 0, // 会员等级：0 会员（VIP） 1 大会员（SVIP）
 			status: 0 ,// 正常
 			inviter_uid: "", // 邀请人id
@@ -320,7 +311,7 @@ module.exports = async function() {
 		    //content: "亲爱的用户，欢迎您加入我们！我们已为您的账户赠送7天VIP会员体验，现在您可以享受所有VIP特权！祝您体验愉快。"
 			//content: "欢迎加入我们！您已获得7天VIP会员试用，享受全部特权。试用结束后，您每天还可免费观看三次视频。祝您体验愉快！"
 			//content: "欢迎加入我们！请注意，自2024年5月17日18:00起，我们暂停了注册赠送7天VIP会员试用的活动。不过，您每天仍然可以免费观看三次视频。祝您体验愉快！"
-			content: "欢迎加入我们！请注意，自2024年5月17日18:00起，我们调整了新用户的福利。注册当天，您可以享受1天VIP会员体验（如果不是会员，请重启APP即可解决），之后每周一至周三将继续享有1次免费观看的权益。我们已暂停了注册赠送7天VIP会员试用的活动。祝您在平台上的每一刻都充满乐趣！"
+			content: "欢迎加入熊多多！新版已上线，旧版不再赠送会员，也不再每周刷新免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。"
 		});
 		
 		// 添加会员变更记录，2024-0517-起暂停赠送7天VIP
@@ -341,7 +332,8 @@ module.exports = async function() {
 		
 		// ，2024-0517-起暂停赠送7天VIP
 		//return createResponse(STATE_CODE.SUCCESS, "注册成功，已为你赠送7天VIP会员", result)
-		return createResponse(STATE_CODE.SUCCESS, "注册成功", result)
+		// App 会把 message 原样 toast，借此引导新用户去首页更新条下载新版
+		return createResponse(STATE_CODE.SUCCESS, "注册成功，请点首页顶部「点击更新」下载新版", result)
 	}
 
 }
