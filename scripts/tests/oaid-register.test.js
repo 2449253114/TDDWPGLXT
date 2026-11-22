@@ -121,18 +121,21 @@ test('正常注册：熊多多平台新设备注册成功，记录平台与注�
 	assert.strictEqual(res.data.device_oaid, '012****cdef', '返回的设备号应打码')
 })
 
-test('新版上线后注册不再送会员：vip 为 false、到期时间为 0，欢迎通知不再承诺会员和每周免费次数', async () => {
+test('新版上线后注册不再送会员和免费观看次数：vip 为 false、到期时间为 0、免费次数为 0，欢迎通知同步', async () => {
 	fake.reset([])
 	const res = await login()
 	const [created] = fake.state.store[USERS]
 	assert.strictEqual(created.vip, false)
 	assert.strictEqual(created.vip_expire_date, 0)
+	assert.strictEqual(created.daily_movie_count, 0)
+	assert.strictEqual(created.surplus_movie_count, 0)
 	assert.strictEqual(res.data.vip, false)
+	assert.strictEqual(res.data.surplus_movie_count, 0)
 	const notices = fake.state.store[NOTICES]
 	assert.strictEqual(notices.length, 1, '应发且只发一条欢迎通知')
 	assert.strictEqual(notices[0].user_id, created._id)
 	assert.strictEqual(notices[0].content,
-		'欢迎加入熊多多！新版已上线，旧版不再赠送会员，也不再每周刷新免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。')
+		'欢迎加入熊多多！新版已上线，旧版不再赠送会员和免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。')
 })
 
 test('已有账号登录不受影响：会员状态按原到期时间计算，提示不变', async () => {

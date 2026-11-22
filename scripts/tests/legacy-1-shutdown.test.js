@@ -8,6 +8,7 @@
  *   付款补发与金币相关路由不变。
  * - app-photo-baidu 首页文件列表：首次加载（last_id 为 "0"）时首项公告换成新版上线海报，推荐页宽高为海报原图 1080×1460，
  *   到北京时间 2027-12-31 23:59:59 停止显示。
+ * - app-photo-baidu 播放（play-url-m3u8）：每周刷新停止后，非会员的提示不再承诺“每周一至周三免费看 1 次”。
  *
  * 数据库集合与请求信息一旦被访问就抛错，用来证明停用后的接口既不读请求、也不查库；首页文件列表用内存假库。
  */
@@ -64,6 +65,8 @@ const userAuthUser = require(path.join(FUNCTIONS, 'app-user-auth/module/user/ind
 const pay = require(path.join(FUNCTIONS, 'app-bluetu-pay/index.obj.js'))
 const payOrders = require(path.join(FUNCTIONS, 'app-bluetu-pay/module/pay-orders/index.js'))
 const categoryFiles = require(path.join(FUNCTIONS, 'app-photo-baidu/module/file/category-files.js'))
+const playUrlM3u8 = require(path.join(FUNCTIONS, 'app-photo-baidu/module/streaming/get-play-url-m3u8-v3.js'))
+const photoIndex = require(path.join(FUNCTIONS, 'app-photo-baidu/index.obj.js'))
 Module._load = originalLoad
 
 /** 首页随机推荐用到的假库：m3u8 记录 → 文件 → 视频拼图，各一条。 */
@@ -90,6 +93,32 @@ function createPhotoDatabase() {
 		},
 		command: { gt: (value) => ({ $gt: value }), in: (value) => ({ $in: value }) }
 	}
+}
+
+/** 播放接口用到的假库：一个非会员账号与一条可播放的 m3u8 记录，记录对用户表的更新。 */
+function createPlayDatabase(surplus) {
+	const user = { _id: 'u1', status: 0, vip: false, vip_expire_date: 0, surplus_movie_count: surplus, login_ip: '1.2.3.4' }
+	const m3u8 = { _id: 'm1', fsid: 111, expire_time: Date.now() + 3600 * 1000, transcoding_status: 'available', m3u8_file_url: 'https://example.com/a.m3u8' }
+	const updates = []
+	const rows = { 'user-accounts': [user], 'yike-album-files-m3u8file': [m3u8] }
+	return {
+		updates,
+		collection: (name) => {
+			if (!(name in rows)) throw new Error(`不应访问 collection(${name})`)
+			const where = () => ({
+				get: async () => ({ data: rows[name].map((doc) => ({ ...doc })) }),
+				update: async (data) => { updates.push({ name, data }); return { updated: 1 } }
+			})
+			return { where, doc: where }
+		},
+		command: { inc: (value) => ({ $inc: value }) }
+	}
+}
+
+/** 以 URL 化调用的方式请求播放地址。 */
+function play() {
+	const body = JSON.stringify({ user_id: 'u1', album_id: 'a1', fsid: '111', tid: '0' })
+	return playUrlM3u8.call({ getClientInfo: () => ({ clientIP: '1.2.3.4' }), getHttpInfo: () => ({ body, isBase64Encoded: false }) })
 }
 
 /** 以 URL 化调用的方式请求首页文件列表，now 为调用时的 Date.now()。 */
@@ -183,6 +212,32 @@ test('首页公告：到北京时间 2027-12-31 23:59:59 起不再显示；翻�
 		}
 		const nextPage = await homeFiles({ last_id: 'file-0', now: NOTICE_END - 1 })
 		assert.deepStrictEqual(nextPage.data.list.map((item) => item._id), ['file-1'])
+	} finally {
+		fakeDatabase = null
+	}
+})
+
+test('播放：非会员免费次数用完时提示旧版不再赠送次数，不再承诺“每周一至周三免费看 1 次”；不写库', async () => {
+	assert.strictEqual(photoIndex['play-url-m3u8'], playUrlM3u8, 'App 使用的 play-url-m3u8 仍指向 v3 实现')
+	fakeDatabase = createPlayDatabase(0)
+	try {
+		const res = await play()
+		assert.deepStrictEqual(res, { code: 1005, message: '免费观看次数已用完，旧版不再赠送次数，请更新到新版熊多多', data: null })
+		assert.deepStrictEqual(fakeDatabase.updates, [])
+	} finally {
+		fakeDatabase = null
+	}
+})
+
+test('播放：非会员还有剩余免费次数时照常播放并扣 1 次，提示不再承诺每周赠送', async () => {
+	fakeDatabase = createPlayDatabase(1)
+	try {
+		const res = await play()
+		assert.strictEqual(res.code, 200, JSON.stringify(res))
+		assert.strictEqual(res.message, '准备播放，已使用 1 次免费观看')
+		assert.deepStrictEqual(res.data, { playUrl: 'https://example.com/a.m3u8' })
+		const userUpdate = fakeDatabase.updates.find((item) => item.name === 'user-accounts')
+		assert.deepStrictEqual(userUpdate.data, { surplus_movie_count: 0, vip: false })
 	} finally {
 		fakeDatabase = null
 	}

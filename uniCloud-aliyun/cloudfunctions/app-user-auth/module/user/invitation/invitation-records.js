@@ -7,11 +7,16 @@ const {
 	createResponse
 } = require('../../../common/response');
 
+const {
+	hideDeviceOaid
+} = require('../../../common/fun');
+
 /**
  * 查询用户的邀请记录
  * @url GET /api/users/invitation-records
- * @param {String} userId 用户的ID
- * @returns {Object} 返回用户的邀请记录列表
+ * @param {String} userId 用户的ID，必须是非空字符串（传空串时会查出所有没有邀请人的账号）
+ * @returns {Object} 返回用户的邀请记录列表。每条的 device_oaid 完全隐藏为 ****：本接口只凭 _id 就能调用，
+ *          邀请码加设备号片段正是新版“旧版付费账号迁移”的核对条件，不能把被邀请人的片段交给别人
  */
 module.exports = async function() {
 	// 获取url化时的http信息
@@ -29,7 +34,10 @@ module.exports = async function() {
 	} catch (error) {
 		return createResponse(STATE_CODE.FAIL, "无效的请求数据");
 	}
-	
+	if (typeof userId !== 'string' || !userId) {
+		return createResponse(STATE_CODE.FAIL, "缺少用户ID");
+	}
+
 	let invitationRecordsResult;
 	try {
 		invitationRecordsResult = await userCollection.where({
@@ -59,14 +67,9 @@ module.exports = async function() {
 		return createResponse(STATE_CODE.FAIL, '没有更多数据了', emptyResponse)
 	}
 	
-	// 处理数据，将device_oaid转换成前三位和后四位显示，中间用*代替，保留11位
+	// 处理数据：设备号完全隐藏（旧版 App 邀请页原样显示这一列，**** 不影响显示）
 	let processedData = invitationRecordsResult.data.map(record => {
-	  let processedRecord = { ...record };
-	  // oaid加密
-	  if (processedRecord.device_oaid) {
-		const oaid = processedRecord.device_oaid;
-		processedRecord.device_oaid = `${oaid.substring(0, 3)}****${oaid.substring(oaid.length - 4)}`;
-	  }
+	  let processedRecord = hideDeviceOaid(record);
 	  // 删除用户id
 	  delete processedRecord._id
 	  return processedRecord;

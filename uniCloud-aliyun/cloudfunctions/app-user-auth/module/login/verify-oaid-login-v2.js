@@ -280,8 +280,9 @@ module.exports = async function() {
 			app_platform, // APP平台
 			my_invite_code: newCode, // 生成用户自身邀请码
 			username: "", // 当前版本不再生成账号， 生成用户自身账号generateUniqueAccount(usernames)
-			daily_movie_count: 3,// 每日观看次数
-			surplus_movie_count: 3,// 当日剩余观看次数
+			// 新版上线后旧版注册不再赠送免费观看次数（此前为 3 次）
+			daily_movie_count: 0,// 每日观看次数
+			surplus_movie_count: 0,// 当日剩余观看次数
 			score: 0,
 			coin: 0,
 			// 新版上线后旧版注册不再赠送会员（此前赠送 1 天）
@@ -311,7 +312,7 @@ module.exports = async function() {
 		    //content: "亲爱的用户，欢迎您加入我们！我们已为您的账户赠送7天VIP会员体验，现在您可以享受所有VIP特权！祝您体验愉快。"
 			//content: "欢迎加入我们！您已获得7天VIP会员试用，享受全部特权。试用结束后，您每天还可免费观看三次视频。祝您体验愉快！"
 			//content: "欢迎加入我们！请注意，自2024年5月17日18:00起，我们暂停了注册赠送7天VIP会员试用的活动。不过，您每天仍然可以免费观看三次视频。祝您体验愉快！"
-			content: "欢迎加入熊多多！新版已上线，旧版不再赠送会员，也不再每周刷新免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。"
+			content: "欢迎加入熊多多！新版已上线，旧版不再赠送会员和免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。"
 		});
 		
 		// 添加会员变更记录，2024-0517-起暂停赠送7天VIP

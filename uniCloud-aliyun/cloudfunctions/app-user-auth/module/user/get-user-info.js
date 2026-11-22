@@ -10,14 +10,19 @@ const {
 const {
 	checkVipStatus,
 	updateUserLastOnline,
-	maskDeviceOaid
+	maskDeviceOaid,
+	hideDeviceOaid
 } = require('../../common/fun')
 
 /**
  * 获取用户信息（_id 和 my_invite_code 二选一，同时传时按 _id 查），返回的 device_oaid 已打码
  * App 按 _id 查询；网页版客服入口（uni-im-web-load/pages/index/index.vue）只有用户输入或 App 传入的邀请码，
  * 按 my_invite_code 查询，用返回的 _id 登录客服、用 status 判断是否封禁。
- * 邀请码是公开分享的，按邀请码能查到任何人的资料，所以 device_oaid（登录凭证）必须打码
+ * 邀请码是公开分享的，按邀请码能查到任何人的资料，所以：
+ * - 按邀请码查询时 device_oaid 完全隐藏为 ****：网页版客服不用这个字段，而“邀请码 + 设备号前 3 位、后 4 位”
+ *   正是新版“旧版付费账号迁移”的核对条件；
+ * - 按 _id 查询时保留前 3 位、后 4 位：旧版 App 每次进首页都按 _id 刷新资料，侧边栏显示的片段就来自这里，
+ *   新版迁移指引让用户去旧版侧边栏读这两段。
  * @tutorial https://fc-mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.next.bspapp.com/app-user-auth/getUserInfo
  * @param {Object}  params
  * @param {String}  params._id       			用户ID
@@ -68,7 +73,7 @@ module.exports = async function () {
 		last_online_time: updateUserLastOnline() // 使用当前时间戳作为最后在线时间
 	})
 	
-	const data = maskDeviceOaid(updateUserResult['doc'])
+	const data = _id ? maskDeviceOaid(updateUserResult['doc']) : hideDeviceOaid(updateUserResult['doc'])
 
 	return createResponse(STATE_CODE.SUCCESS, "获取用户信息成功", data)
 }

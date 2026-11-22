@@ -8,7 +8,7 @@ const {
 } = require('../../common/response')
 
 const {
-	maskDeviceOaid
+	hideDeviceOaid
 } = require('../../common/fun')
 
 /**
@@ -27,7 +27,8 @@ const EDITABLE_FIELDS = ['nickname', 'avatar', 'introduction']
  * @param {String}  [params.nickname]     昵称
  * @param {String}  [params.avatar]       头像
  * @param {String}  [params.introduction] 简介
- * @returns 更新后的用户信息，device_oaid 已打码。请求中的其他字段不写入，只在日志中记录字段名，
+ * @returns 更新后的用户信息，device_oaid 完全隐藏为 ****（只凭 _id 就能调用，不能返回设备号片段）。
+ *          请求中的其他字段不写入，只在日志中记录字段名，
  *          以兼容可能整份上传用户资料的旧客户端；没有任何可写字段时返回失败
  */
 module.exports = async function() {
@@ -73,5 +74,5 @@ module.exports = async function() {
 	if (!result) {
 		return createResponse(STATE_CODE.FAIL, "用户不存在");
 	}
-	return createResponse(STATE_CODE.SUCCESS, "更新用户信息成功", maskDeviceOaid(result))
+	return createResponse(STATE_CODE.SUCCESS, "更新用户信息成功", hideDeviceOaid(result))
 }

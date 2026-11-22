@@ -3,8 +3,8 @@
  *   node scripts/tests/user-info-update.test.js
  *
  * 用内存假库模拟这两个接口用到的 uniCloud.database() 子集：where / get / updateAndReturn。
- * 重点验证：返回给客户端的 device_oaid 一律打码；update 只能改资料字段，不能改会员、邀请、封禁相关字段；
- * info 仍支持网页版客服入口按邀请码查询。
+ * 重点验证：返回给客户端的 device_oaid 一律打码（按 _id 查询保留前 3 后 4 位，按邀请码查询与 update 完全隐藏）；
+ * update 只能改资料字段，不能改会员、邀请、封禁相关字段；info 仍支持网页版客服入口按邀请码查询。
  */
 'use strict'
 
@@ -83,14 +83,14 @@ test('info：按 _id 返回本人信息，device_oaid 打码，其余字段原�
 	assert.strictEqual(findUser('u1').device_oaid, OAID, '打码只影响返回值，不能改库里的值')
 })
 
-test('info：网页版客服只传邀请码时，返回该邀请码对应账号的 _id 与 status，device_oaid 打码', async () => {
+test('info：网页版客服只传邀请码时，返回该邀请码对应账号的 _id 与 status，device_oaid 完全隐藏', async () => {
 	fake.reset([user('u1'), user('u2', { my_invite_code: 'CODE02', status: 3 })])
 	const res = await call(getUserInfo, { my_invite_code: 'CODE02' })
 	assert.strictEqual(res.code, 200, JSON.stringify(res))
 	assert.strictEqual(res.data._id, 'u2')
 	assert.strictEqual(res.data.my_invite_code, 'CODE02')
 	assert.strictEqual(res.data.status, 3, '客服页靠 status 拦截已封禁账号')
-	assert.strictEqual(res.data.device_oaid, MASKED)
+	assert.strictEqual(res.data.device_oaid, '****', '按邀请码查询不能返回设备号片段（新版迁移的核对条件）')
 	assert.strictEqual(findUser('u2').device_oaid, OAID)
 })
 
@@ -127,7 +127,7 @@ test('info：用户不存在时返回失败', async () => {
 	assert.match(res.message, /用户不存在/)
 })
 
-test('update：会员、邀请、封禁等字段不会被写入，资料字段正常更新，返回值打码', async () => {
+test('update：会员、邀请、封禁等字段不会被写入，资料字段正常更新，返回值的设备号完全隐藏', async () => {
 	fake.reset([user('u1')])
 	const res = await call(updateUserInfo, {
 		_id: 'u1', nickname: '新昵称', vip: true, vip_expire_date: 9999999999999,
@@ -140,7 +140,7 @@ test('update：会员、邀请、封禁等字段不会被写入，资料字段�
 		{ vip: stored.vip, vip_expire_date: stored.vip_expire_date, inviter_uid: stored.inviter_uid, status: stored.status, my_invite_code: stored.my_invite_code, device_oaid: stored.device_oaid },
 		{ vip: false, vip_expire_date: 0, inviter_uid: '', status: 0, my_invite_code: 'CODE01', device_oaid: OAID }
 	)
-	assert.strictEqual(res.data.device_oaid, MASKED)
+	assert.strictEqual(res.data.device_oaid, '****', '只凭 _id 就能调用，不能返回设备号片段')
 })
 
 test('update：只有不允许的字段时拒绝且不写库', async () => {

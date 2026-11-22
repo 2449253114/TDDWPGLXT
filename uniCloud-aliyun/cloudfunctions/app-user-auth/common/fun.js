@@ -222,10 +222,30 @@ function maskDeviceOaid(user) {
 	return { ...user, device_oaid: masked };
 }
 
+/**
+ * 设备号完全隐藏时返回的值。不能用空串：旧版 App 侧边栏头像（UBear 的 HomeModalDrawerSheetContent.kt 中 UserAvatar）
+ * 对非 null 的 device_oaid 直接 substring(0, 3) 与 substring(length - 4, length)，少于 4 个字符会闪退。
+ * 与 maskDeviceOaid 对短设备号返回的值一致。
+ */
+const HIDDEN_DEVICE_OAID = '****'
+
+/**
+ * 返回 device_oaid 完全隐藏（不含任何片段）的用户文档副本，用于调用方无法证明是账号本人的接口。
+ * 新版“旧版付费账号迁移”用“邀请码 + 设备号前 3 位、后 4 位”核对身份，这类接口若返回 maskDeviceOaid 的片段，
+ * 等于把别人的核对条件交给任何知道邀请码或 _id 的人。
+ * @param {Object|null} user 用户文档
+ * @returns {Object|null} 隐藏后的新对象，不修改入参；入参为空或没有 device_oaid 时原样返回（字段缺失时 App 按 null 处理）
+ */
+function hideDeviceOaid(user) {
+	if (!user || !user.device_oaid) return user;
+	return { ...user, device_oaid: HIDDEN_DEVICE_OAID };
+}
+
 
 module.exports = {
 	checkVipStatus,
 	maskDeviceOaid,
+	hideDeviceOaid,
 	sendSystemNotice,
 	extendUserVipExpiration,
 	addVipChangeRecord,

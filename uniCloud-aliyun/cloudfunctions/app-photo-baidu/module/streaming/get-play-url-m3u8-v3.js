@@ -226,8 +226,9 @@ module.exports = async function() {
 		// 如果不是VIP或VIP已过期，则检查当日剩余观看次数
 		const surplusMovieCount = userInfo.surplus_movie_count || 0;
 		// 检查当日剩余观看次数是否已用完
+		// 新版上线后旧版不再每周刷新免费次数（app-user-auth 的 _timing），提示里不能再承诺“每周一至周三免费看 1 次”
 		if (surplusMovieCount <= 0) {
-			return createResponse(STATE_CODE.FAIL, "今日免费观看次数已用完。每周一至周三，免费看 1 次");
+			return createResponse(STATE_CODE.FAIL, "免费观看次数已用完，旧版不再赠送次数，请更新到新版熊多多");
 		}
 
 		// 请求播放地址，然后更新当日剩余观看次数
@@ -249,7 +250,7 @@ module.exports = async function() {
 			//return createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放，观看次数 -1，每日免费1次", data); // 获取播放地址成功
 			//return createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放，每日免费看 1 次", data); // 获取播放地址成功
 			
-			return createResponse(STATE_CODE.SUCCESS, "准备播放，每周一至周三，免费看 1 次", data); // 获取播放地址成功
+			return createResponse(STATE_CODE.SUCCESS, "准备播放，已使用 1 次免费观看", data); // 获取播放地址成功
 		} catch (error) {
 			return createResponse(STATE_CODE.FAIL, error.message);
 		}
