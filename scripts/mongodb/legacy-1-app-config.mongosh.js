@@ -2,8 +2,10 @@
  * LEGACY-1 新版上线当天的旧库改动（mongosh）：改 system-app-config 的版本号与分享文案。
  *
  * 改什么、为什么：
- *   app_version        '1.0.6' → '1.3.0'。旧版 App 首页的「点击更新」条用字符串比较 app_version > 本机 versionName
- *                      （见旧版 App CheckForUpdates.kt），'1.3.0' > '1.0.6' 成立，更新条出现，点击打开 app_download_link。
+ *   app_version        '1.0.6' → 蓝奏云链接上那个新版 apk 的版本号（默认 '1.3.0'；用环境变量 APP_VERSION 指定，如 APP_VERSION=1.5.0，
+ *                      新版换包后再用新版本号跑一次即可，分享文案已是目标值时只改版本号）。旧版 App 首页的「点击更新」条用字符串比较
+ *                      app_version > 本机 versionName（见旧版 App CheckForUpdates.kt），所以只接受 x.y.z 且按字符串大于 '1.0.6' 的值，
+ *                      更新条显示“点击更新 熊多多 v<app_version>”，点击打开 app_download_link。
  *   app_share_content  原文案承诺“输入邀请码双方都得 7 天 VIP”，旧版停止邀请奖励后改为新版下载引导。
  *                      保留 $App下载链接$ 占位符：旧版 App 分享时会把含“下载链接”的 $...$ 替换成 app_download_link。
  *   app_download_link  不改：新版 apk 上线当天覆盖到旧版使用的同一个蓝奏云链接。
@@ -149,6 +151,14 @@ function main() {
 	const path = require('path')
 	const apply = process.env.APPLY === '1'
 	const restoreFrom = process.env.RESTORE_FROM || ''
+	// 新版 apk 的版本号随换包变化：APP_VERSION 指定时覆盖默认值（回退时不用它，按备份写回）
+	const appVersion = process.env.APP_VERSION || ''
+	if (appVersion) {
+		if (!/^\d+\.\d+\.\d+$/.test(appVersion) || !(appVersion > '1.0.6')) {
+			throw new Error(`APP_VERSION 必须是 x.y.z，且按字符串比较大于旧版的 1.0.6（当前：${appVersion}）`)
+		}
+		TARGET.app_version = appVersion
+	}
 
 	const dotEnv = readDotEnv(fs, path.join(path.resolve(__dirname, '..', '..'), '.env'))
 	const config = (name) => dotEnv[name] || process.env[name] || ''
@@ -161,7 +171,7 @@ function main() {
 	const redact = (text) => secrets.reduce((result, secret) => result.split(secret).join('***'), String(text))
 
 	print(`目标数据库：${databaseName}`)
-	print(`任务：${restoreFrom ? `按备份回退 ${restoreFrom}` : '改为新版版本号与分享文案'}`)
+	print(`任务：${restoreFrom ? `按备份回退 ${restoreFrom}` : `改为新版版本号 ${TARGET.app_version} 与分享文案`}`)
 	print(`运行模式：${apply ? '正式写入' : '试运行（只读）'}`)
 
 	let collection
