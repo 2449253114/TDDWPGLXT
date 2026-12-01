@@ -21,7 +21,7 @@ const Module = require('module')
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 const FUNCTIONS = path.join(PROJECT_ROOT, 'uniCloud-aliyun/cloudfunctions')
 
-const POSTER_URL = 'https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.jpg'
+const POSTER_URL = 'https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp'
 const NOTICE_END = Date.parse('2027-12-31T23:59:59+08:00')
 
 const accessed = []

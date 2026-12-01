@@ -124,12 +124,12 @@ module.exports = async function() {
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
 			// temporaryData.thumburl_persistent =
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
-			// 新版上线海报（1080×1460）：上线当天在旧空间云存储的 shoudong-uploads 目录下按这个文件名手动上传，
+			// 新版上线海报（1080×1460，WebP）：上线当天在旧空间云存储的 shoudong-uploads 目录下按这个文件名手动上传，
 			// 上传后先在浏览器打开地址确认能看到海报，再上传本云函数。原图是人工充值公告 manual_recharge_notice_white_2.jpg
 			temporaryData.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp"
 			temporaryData.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp"
 			temporaryData.category = 3 // 类型为3就不会显示 开始播放按钮 了
 			temporaryData.file_type = "image"
 			temporaryData.create_time = currentTime
