@@ -14,6 +14,10 @@ const {
 	createResponse
 } = require('../../common/response')
 
+const {
+	acquirePaidPlay
+} = require('../../common/paid-play')
+
 
 /**
  * 请求指定FSID的M3U8播放URL。
@@ -147,10 +151,7 @@ module.exports = async function() {
 		}
 	}
 	 */
-	// 没有购买相册或文件，则正常走播放次数或VIP逻辑
-
-
-	// 先查询用户信息，获取是否VIP，VIP到期时间是否已过期，非VIP则获取当日剩余观看次数，== 0 则直接返回意思就是说当日免费观看视频次数已经没有了，大致是这个意思。
+	// 先查询用户信息并判断封禁，再由 acquirePaidPlay 按真实付费时间线与每日上限决定能否取播放地址
 
 	// 查询用户信息
 	const userResult = await userCollection.where({
@@ -190,69 +191,36 @@ module.exports = async function() {
 	}
 	
 
-	// 检查用户是否VIP以及VIP是否已过期
-	if (userInfo.vip && userInfo.vip_expire_date > Date.now()) {
-		// 如果是VIP且VIP未过期，则直接请求播放地址
-		try {
-			const playUrl = await requestM3U8PlayUrl(fsid);
-			// 构造返回数据
-			const data = {
-				playUrl,
-				//Cookie: headers.Cookie, // 播放m3u8视频不需要带上请求头信息
-			}
-			//return createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放", data); // 获取播放地址成功
+	// 只放行现在落在真实付费时间线内、当天未满上限的会员；非会员的免费观看次数不再放行（LEGACYPLAY-1）
+	const play = await acquirePaidPlay(userInfo)
+	if (!play.allowed) {
+		return createResponse(STATE_CODE.FAIL, play.message);
+	}
 
-			// 带上IP返回
-			return {
-				request_ip: request_ip,
-				last_login_ip: last_login_ip,
-				...createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放", data) // 获取播放地址成功
-			}
-
-		} catch (error) {
-			//return createResponse(STATE_CODE.FAIL, error.message);
-
-			// 带上IP返回
-			return {
-				request_ip: request_ip,
-				last_login_ip: last_login_ip,
-				...createResponse(STATE_CODE.FAIL, error.message)
-			}
+	try {
+		const playUrl = await requestM3U8PlayUrl(fsid);
+		// 构造返回数据
+		const data = {
+			playUrl,
+			//Cookie: headers.Cookie, // 播放m3u8视频不需要带上请求头信息
 		}
 
-	} else {
-		// 有时候，VIP过期时间已经过了，但是用户VIP状态还是true，这个时候需要更新用户VIP状态为false
-
-		// 如果不是VIP或VIP已过期，则检查当日剩余观看次数
-		const surplusMovieCount = userInfo.surplus_movie_count || 0;
-		// 检查当日剩余观看次数是否已用完
-		// 新版上线后旧版不再每周刷新免费次数（app-user-auth 的 _timing），提示里不能再承诺“每周一至周三免费看 1 次”
-		if (surplusMovieCount <= 0) {
-			return createResponse(STATE_CODE.FAIL, "免费观看次数已用完，旧版不再赠送次数，请更新到新版熊多多");
+		// 带上IP返回
+		return {
+			request_ip: request_ip,
+			last_login_ip: last_login_ip,
+			...createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放", data) // 获取播放地址成功
 		}
 
-		// 请求播放地址，然后更新当日剩余观看次数
-		try {
-			const playUrl = await requestM3U8PlayUrl(fsid);
+	} catch (error) {
+		// 取地址失败不计入当天次数
+		await play.release()
 
-			// 更新当日剩余观看次数
-			const updateResult = await userCollection.where({
-				_id: user_id
-			}).update({
-				surplus_movie_count: surplusMovieCount - 1,
-				vip: false
-			})
-
-			// 构造返回数据
-			const data = {
-				playUrl,
-			}
-			//return createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放，观看次数 -1，每日免费1次", data); // 获取播放地址成功
-			//return createResponse(STATE_CODE.SUCCESS, "请求成功：准备播放，每日免费看 1 次", data); // 获取播放地址成功
-			
-			return createResponse(STATE_CODE.SUCCESS, "准备播放，已使用 1 次免费观看", data); // 获取播放地址成功
-		} catch (error) {
-			return createResponse(STATE_CODE.FAIL, error.message);
+		// 带上IP返回
+		return {
+			request_ip: request_ip,
+			last_login_ip: last_login_ip,
+			...createResponse(STATE_CODE.FAIL, error.message)
 		}
 	}
 }

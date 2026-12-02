@@ -21,7 +21,7 @@
  * 行为约定：
  * - 只创建索引，不删除、不修改任何索引和数据；可重复执行。
  * - 集合不存在时跳过并提示，不会因库名写错而建出空集合（createIndex 会隐式建集合）。
- *   唯一例外是 COLLECTIONS_TO_CREATE 中的新表（user-invite-codes），缺失时显式创建。
+ *   唯一例外是 COLLECTIONS_TO_CREATE 中的新表（user-invite-codes、user-daily-play-counts），缺失时显式创建。
  * - 同名同定义，或定义相同但名称不同的索引已存在时，视为已满足并跳过。
  * - 同名不同定义、同键不同选项视为冲突，只报告不处理，由人工核对。
  * - 每个索引单独创建，一个失败不影响其余。存在冲突或失败时，脚本最后抛错，以非 0 退出。
@@ -48,6 +48,10 @@
  *   - 它是本次新建的已占用邀请码登记表，数据只来自迁移云对象 migrate-invite-codes（先查重再写入）和注册流程，不存在历史重复。
  *   - 注册流程正是依赖这个唯一约束，防止并发注册占用同一个码。
  *   - 若一键搬家导入该表，源表在阿里云上已有同样的唯一索引（uniCloud-aliyun/database/user-invite-codes.index.json）。
+ * - 新表 user-daily-play-counts 的 (day, user_id) 建唯一索引（LEGACYPLAY-1）。
+ *   - 每个账号每个北京日一条播放计数，只由 app-photo-baidu 的 common/paid-play.js 写入，没有历史数据。
+ *   - 当天第一次播放时两个并发请求同时新建记录，靠这个唯一约束拒绝后一个；缺少它会出现同一天两条记录，计数和上限都会出错。
+ *     所以必须先运行本脚本建好索引，再上传 app-photo-baidu。
  * - 历史集合不新增唯一索引。下面这些字段业务上“应唯一”，但有两个前提尚未满足：
  *   (1) 目标库还未导入全量数据，现在加唯一约束会让历史重复记录在导入时被拒绝，相当于迁移丢数据；
  *   (2) 写入方都是“先查后插”，且没有处理重复键错误 E11000。
@@ -74,6 +78,7 @@
  * - 候选集合：yike-invalid-m3u8-files（create_date 实为“可清理时刻”）、system-app-notice（只增不删）、send_sms_logs（expire_time）。
  * - 如需启用：先让写入方新增 Date 字段（例如 expire_at: new Date(...)）并回填，再建 {expire_at:1} 且 expireAfterSeconds:0。
  *   TTL 会物理删除数据，保留期需业务确认。
+ * - user-daily-play-counts（LEGACYPLAY-1）同样不用 TTL：由 app-photo-baidu 的定时触发 _timing 按 day 删除 30 天前的记录。
  *
  * ------------------------------------------------------------------------------------------
  * 不建二级索引的集合及原因
@@ -137,6 +142,7 @@
 			// 新增（仓库 user-payment-orders.index.json 已声明）。user_id 等值放首位，选择性最高。替代线上单字段 user_id_
 			// - 取消邀请人：{user_id, total_fee:0} 计数和删除。
 			// - legacy-migration-api user-orders：{user_id, order_type:1, status:1, total_fee>0}，可以直接跳过 0 元赠送订单。
+			//   旧版播放前核对真实付款（app-photo-baidu common/paid-play.js，LEGACYPLAY-1）每次播放用同一条件查一次。
 			// - App 订单列表 {user_id, order_type in} 与支付同步 {user_id, is_payment_status_checked:false}：
 			//   在单个用户的订单内按 create_time 做内存排序，单个用户的订单量很小。
 			{ name: 'user_id_total_fee', key: { user_id: 1, total_fee: 1 } },
@@ -242,11 +248,19 @@
 			// 注册 reserveInviteCode 按 code 等值查重后写入占用，迁移云对象按 code in 批量查重。
 			// 唯一约束是并发注册不会占用同一个码的兜底，理由见文件头“唯一索引”一节
 			{ name: 'code', key: { code: 1 }, options: { unique: true } }
+		],
+
+		'user-daily-play-counts': [
+			// 新表（LEGACYPLAY-1），名称与 uniCloud-aliyun/database/user-daily-play-counts.index.json 一致。
+			// - 每次播放按 {user_id, day, play_count<150} 条件自增、按 {user_id, day} 新建或退回，两个等值字段都在索引内；
+			// - 定时清理按 {day < 截止日期} 范围删除，day 放首位才能用上前缀。
+			// 唯一约束是并发新建当天记录的兜底，理由见文件头“唯一索引”一节
+			{ name: 'day_user_id', key: { day: 1, user_id: 1 }, options: { unique: true } }
 		]
 	}
 
 	/** 本次新建的集合：目标库缺失时由脚本显式创建（其余集合缺失只提示，避免库名写错时建出空集合）。 */
-	const COLLECTIONS_TO_CREATE = ['user-invite-codes']
+	const COLLECTIONS_TO_CREATE = ['user-invite-codes', 'user-daily-play-counts']
 
 	/**
 	 * 线上既有、经审计没有查询依赖的冗余索引。

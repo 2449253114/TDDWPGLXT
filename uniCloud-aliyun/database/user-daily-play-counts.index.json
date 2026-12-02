@@ -1,0 +1,19 @@
+[
+	{
+		"IndexName": "day_user_id",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "day",
+					"Direction": "1"
+				},
+				{
+					"Name": "user_id",
+					"Direction": "1"
+				}
+			],
+			"MgoIsUnique": true,
+			"MgoIsSparse": false
+		}
+	}
+]

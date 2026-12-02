@@ -44,6 +44,12 @@ const videoPuzzleCollection = db.collection(videoPuzzleCollectionName)
 const appConfigCollectionName = 'system-app-config'
 const appConfigCollection = db.collection(appConfigCollectionName)
 
+// 用户付费订单（播放前核对真实付款，LEGACYPLAY-1）
+const paymentOrderCollection = db.collection('user-payment-orders')
+
+// 每个账号每天成功取播放地址的次数（每日上限，LEGACYPLAY-1）
+const dailyPlayCountCollection = db.collection('user-daily-play-counts')
+
 module.exports = {
 	dbCmd,
 	fileCollection,
@@ -57,6 +63,8 @@ module.exports = {
 	appConfigCollection,
 	invalidM3u8FilesCollection,
 	hourlyRequestCountCollection,
-	videoPuzzleCollection
+	videoPuzzleCollection,
+	paymentOrderCollection,
+	dailyPlayCountCollection
 }
 

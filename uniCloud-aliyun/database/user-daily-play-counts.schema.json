@@ -1,0 +1,49 @@
+// 文档教程: https://uniapp.dcloud.net.cn/uniCloud/schema
+// 旧版每日播放计数（LEGACYPLAY-1）：每个账号每个北京日一条，(day, user_id) 唯一（见 user-daily-play-counts.index.json）。
+// 只由云函数 app-photo-baidu 的 common/paid-play.js 读写，客户端无权限；保留约 30 天，由 app-photo-baidu 的定时触发删除。
+{
+	"bsonType": "object",
+	"description": "能播放的账号每天成功取播放地址的次数与被每日上限挡住的次数",
+	"required": ["user_id", "day", "play_count", "blocked_count", "create_time", "update_time"],
+	"permission": {
+		"read": false,
+		"create": false,
+		"update": false,
+		"delete": false
+	},
+	"properties": {
+		"_id": {
+			"description": "ID，系统自动生成"
+		},
+		"user_id": {
+			"bsonType": "string",
+			"title": "用户 ID",
+			"description": "user-accounts 的 _id"
+		},
+		"day": {
+			"bsonType": "string",
+			"title": "北京日期",
+			"description": "计数所属的北京时间自然日，格式 YYYY-MM-DD"
+		},
+		"play_count": {
+			"bsonType": "int",
+			"title": "成功次数",
+			"description": "当天成功发出播放地址的次数，取地址失败的已退回；不超过每日上限（paid-play.js 的 DAILY_PLAY_LIMIT）"
+		},
+		"blocked_count": {
+			"bsonType": "int",
+			"title": "被挡次数",
+			"description": "当天已到上限后又请求播放、被挡住的次数"
+		},
+		"create_time": {
+			"bsonType": "timestamp",
+			"title": "创建时间",
+			"description": "当天第一次成功计数的毫秒时间戳"
+		},
+		"update_time": {
+			"bsonType": "timestamp",
+			"title": "更新时间",
+			"description": "最后一次计数、被挡或退回的毫秒时间戳"
+		}
+	}
+}
