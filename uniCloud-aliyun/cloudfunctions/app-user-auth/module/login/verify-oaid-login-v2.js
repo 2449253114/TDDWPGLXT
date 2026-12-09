@@ -103,7 +103,7 @@ module.exports = async function() {
 		body = Buffer.from(body, 'base64').toString()
 	}
 
-	let device_oaid, app_platform, app_package_name, app_version;
+	let device_oaid, app_platform, app_package_name;
 	// try {
 	// 	({
 	// 		device_oaid,
@@ -120,7 +120,6 @@ module.exports = async function() {
 	  device_oaid = parsedBody.device_oaid;
 	  app_platform = parsedBody.app_platform;
 	  app_package_name = parsedBody.app_package_name;
-	  app_version = parsedBody.app_version || "1.0.0"; // 默认值
 	} catch (error) {
 	  return createResponse(STATE_CODE.FAIL, "无效的请求数据");
 	}
@@ -218,23 +217,16 @@ module.exports = async function() {
 		}
 		
 		
-		if (app_version <= "1.0.5") {
-			// 低于1.0.5版本的提示信息
-			return createResponse(STATE_CODE.SUCCESS, "你正在使用旧版本，请尽快更新至新版，旧版即将关闭服务", data);
-		} 
-		// else if (app_version === "1.0.5") {
-		// 	// 等于1.0.5版本的提示信息
-		// 	return createResponse(STATE_CODE.SUCCESS, "登录成功！请更新，数据加载更快", data);
-		// }
-
-		// 其他情况（高于1.0.5版本）的提示信息
 		//return createResponse(STATE_CODE.SUCCESS, "登录成功，系统升级中，若图片无法显示为正常情况，预计几小时后恢复", data);
 		
 		//return createResponse(STATE_CODE.SUCCESS, "登录成功", data);
 		//return createResponse(STATE_CODE.SUCCESS, "登录成功，视频正在迁移中，预计需用时168小时，请7月21日后再来", data);
 		//return createResponse(STATE_CODE.SUCCESS, "登录成功，同步更新中，若偶尔APP无数据，是正常的，18点左右完成", data);
 		//return createResponse(STATE_CODE.SUCCESS, "登录成功，视频下载，预计10月推出", data);
-		return createResponse(STATE_CODE.SUCCESS, "登录成功，APP改进中", data);
+		// 停用提醒（LEGACYLOGIN-1）：所有版本（含 1.0.5 及以下）都连旧空间、同一天停用，提示相同。
+		// 旧版 App 每次点「一键登录」都把 message 用系统 Toast 原样显示约 2 秒；Android 12 起最多两行、超出在末尾截断，
+		// 文字宽约 254dp、14sp，默认字号每行约 18 个汉字。所以日期放最前面，整句在默认和 1.15 倍字号下都能两行显示完，改文案时别加长。
+		return createResponse(STATE_CODE.SUCCESS, "旧版2027年9月30日起停用，付费会员提前转新版，看首页第一张图", data);
 		//视频正在迁移中，预计需用时168小时，请7月21日后再来
 
 	} else { // 无记录，此账号不存在，则先注册

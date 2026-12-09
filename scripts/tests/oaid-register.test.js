@@ -5,7 +5,7 @@
  *
  * 用内存假库模拟本接口用到的 uniCloud.database() 子集：where / field / limit / get / count / add / updateAndReturn 与 command.gte。
  * 验证：WithHim 与熊多多共存版不能新注册、同一 IP 24 小时内最多注册 10 个，已有账号登录不受影响，正常注册不受影响；
- * 新版上线后注册不再送会员（LEGACY-1）。
+ * 新版上线后注册不再送会员（LEGACY-1）；已有账号登录成功的提示写明停用日期，各版本相同（LEGACYLOGIN-1）。
  */
 'use strict'
 
@@ -79,10 +79,17 @@ global.uniCloud = { database: () => fake.database() }
 const oaidLogin = require(LOGIN_PATH)
 
 const OAID = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+/** 已有账号登录成功时旧版 App 用 Toast 显示的提示（LEGACYLOGIN-1）。 */
+const LOGIN_MESSAGE = '旧版2027年9月30日起停用，付费会员提前转新版，看首页第一张图'
 
-/** 以 URL 化调用的方式执行接口。clientIP 传 null 模拟取不到客户端 IP（传 undefined 会被参数默认值覆盖）。 */
-function login({ oaid = OAID, platform = '熊多多', clientIP = '1.2.3.4' } = {}) {
-	const body = JSON.stringify({ device_oaid: oaid, app_platform: platform, app_package_name: 'tt.ubear.xyz', app_version: '1.0.6' })
+/**
+ * 以 URL 化调用的方式执行接口。clientIP 传 null 模拟取不到客户端 IP（传 undefined 会被参数默认值覆盖）；
+ * version 传 null 时请求体里不带 app_version。
+ */
+function login({ oaid = OAID, platform = '熊多多', clientIP = '1.2.3.4', version = '1.0.6' } = {}) {
+	const request = { device_oaid: oaid, app_platform: platform, app_package_name: 'tt.ubear.xyz' }
+	if (version !== null) request.app_version = version
+	const body = JSON.stringify(request)
 	const context = {
 		getClientInfo: () => ({ clientIP }),
 		getHttpInfo: () => ({ body, isBase64Encoded: false })
@@ -138,12 +145,12 @@ test('新版上线后注册不再送会员和免费观看次数：vip 为 false�
 		'欢迎加入熊多多！新版已上线，旧版不再赠送会员和免费观看次数。请点首页顶部绿色的「点击更新」，下载安装新版。')
 })
 
-test('已有账号登录不受影响：会员状态按原到期时间计算，提示不变', async () => {
+test('已有账号登录不受影响：会员状态按原到期时间计算，提示写明停用日期', async () => {
 	const expire = Date.now() + 10 * 24 * HOUR
 	fake.reset([{ _id: 'vip', device_oaid: OAID, app_platform: '熊多多', status: 0, vip: true, vip_expire_date: expire }])
 	const res = await login()
 	assert.strictEqual(res.code, 200, JSON.stringify(res))
-	assert.strictEqual(res.message, '登录成功，APP改进中')
+	assert.strictEqual(res.message, LOGIN_MESSAGE)
 	assert.strictEqual(res.data.vip, true)
 	assert.strictEqual(res.data.vip_expire_date, expire)
 	assert.strictEqual(fake.state.store[USERS].length, 1, '登录不应新建账号')
@@ -162,7 +169,19 @@ test('平台拦截只针对新注册：已有的 WithHim、共存版账号照常
 		fake.reset([{ _id: 'old', device_oaid: OAID, app_platform: platform, status: 0, vip: false, vip_expire_date: 0 }])
 		const res = await login({ platform })
 		assert.strictEqual(res.code, 200, `${platform} ${JSON.stringify(res)}`)
-		assert.match(res.message, /登录成功/)
+		assert.strictEqual(res.message, LOGIN_MESSAGE)
+		assert.strictEqual(fake.state.store[USERS].length, 1, '登录不应新建账号')
+	}
+})
+
+test('登录提示（LEGACYLOGIN-1）：新版本和 1.0.5 及以下、不带版本号的旧版登录，都提示 2027年9月30日起停用', async () => {
+	assert.ok(LOGIN_MESSAGE.startsWith('旧版2027年9月30日起停用'), '日期要放在最前面，Toast 超两行时也不会被截掉')
+	for (const version of ['1.0.6', '1.0.5', '1.0.4', '1.0.0', null]) {
+		fake.reset([{ _id: 'old', device_oaid: OAID, app_platform: '熊多多', status: 0, vip: false, vip_expire_date: 0 }])
+		const res = await login({ version })
+		assert.strictEqual(res.code, 200, `${version} ${JSON.stringify(res)}`)
+		assert.strictEqual(res.message, LOGIN_MESSAGE, `版本 ${version}`)
+		assert.strictEqual(res.data._id, 'old', `版本 ${version} 应返回已有账号`)
 		assert.strictEqual(fake.state.store[USERS].length, 1, '登录不应新建账号')
 	}
 })
