@@ -114,7 +114,7 @@ module.exports = async function() {
 		
 		// 检查当前时间是否早于接口启用时间
 		if (currentTime < activationTime) {
-			// 第一个临时数据：临时公告
+			// 第一个临时数据：旧版停用通知（2027-09-30 起旧版不能用，提醒换新版）
 			let temporaryData = JSON.parse(JSON.stringify(result.data[0])) // 深度拷贝一个
 			temporaryData._id = "00000111112222233333"
 			temporaryData.album_id = "0"
@@ -124,54 +124,49 @@ module.exports = async function() {
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
 			// temporaryData.thumburl_persistent =
 			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
-			// 新版上线海报（1080×1460，WebP）：上线当天在旧空间云存储的 shoudong-uploads 目录下按这个文件名手动上传，
-			// 上传后先在浏览器打开地址确认能看到海报，再上传本云函数。原图是人工充值公告 manual_recharge_notice_white_2.jpg
+			// 停用通知海报（1080×1790，WebP）与下面的安装教程海报：上线前在旧空间云存储的 shoudong-uploads 目录下按文件名手动上传，
+			// 核对地址能打开后再上传本云函数。换新文件名是为了避开 CDN 缓存；上一版海报 legacy_new_app_notice.webp 留在云存储，不删
 			temporaryData.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_eol_notice.webp"
 			temporaryData.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_eol_notice.webp"
 			temporaryData.category = 3 // 类型为3就不会显示 开始播放按钮 了
 			temporaryData.file_type = "image"
 			temporaryData.create_time = currentTime
 			temporaryData.ctime = Math.floor(currentTime / 1000) 
 			if (fetchMethod == "randomSample") {
-				temporaryData.album_info.title = "临时公告";
-				temporaryData.album_info.person_info.name = "临时公告";
+				// person_info.name 是推荐页卡片标题，album_info.title 在点头像进入的相册历史里显示
+				temporaryData.album_info.title = "旧版停用通知，点开看怎么换新版";
+				temporaryData.album_info.person_info.name = "旧版停用通知，点开看怎么换新版";
 				// 与海报原图尺寸一致，App 按 width / height 计算卡片宽高比
-				temporaryData.extra_info.height = "1460";
+				temporaryData.extra_info.height = "1790";
 				temporaryData.extra_info.width = "1080";
 				temporaryData.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
 			}
 			
-			// 第二个临时数据：新版App预告
+			// 第二个临时数据：安装教程（装不上新版怎么办），排在停用通知后面，停用通知海报页脚写的是“看下一张”
 			let temporaryData2 = JSON.parse(JSON.stringify(result.data[0])) // 深度拷贝一个
 			temporaryData2._id = "00000555552222233333"
 			temporaryData2.album_id = "0"
 			temporaryData2.fsid = 00000555552222233333
-			// 这里的thumburl已经是处理后的String类型，不是数组类型
-			// temporaryData.thumburl =
-			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
-			// temporaryData.thumburl_persistent =
-			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
+			// 安装教程海报（1080×1799，WebP），上传方式同上
 			temporaryData2.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/新版预告_1.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_install_help.webp"
 			temporaryData2.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/新版预告_1.jpg"
+				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_install_help.webp"
 			temporaryData2.category = 3 // 类型为3就不会显示 开始播放按钮 了
 			temporaryData2.file_type = "image"
 			temporaryData2.create_time = currentTime
 			temporaryData2.ctime = Math.floor(currentTime / 1000) 
 			if (fetchMethod == "randomSample") {
-				temporaryData2.album_info.title = "新版App预告（制作中，敬请期待）";
-				temporaryData2.album_info.person_info.name = "新版App预告（制作中，敬请期待）";
-				temporaryData2.extra_info.height = "560";
-				temporaryData2.extra_info.width = "378";
+				temporaryData2.album_info.title = "装不上新版？点开看怎么装";
+				temporaryData2.album_info.person_info.name = "装不上新版？点开看怎么装";
+				temporaryData2.extra_info.height = "1799";
+				temporaryData2.extra_info.width = "1080";
 				temporaryData2.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
 			}
 			
-			//result.data = [temporaryData, temporaryData2, ...result.data]
-			// 2026-0122-1615 临时去掉 `temporaryData2（新版2.0设计，非3.0设计）`
-			result.data = [temporaryData, ...result.data]
+			result.data = [temporaryData, temporaryData2, ...result.data]
 		}
 		
 	}

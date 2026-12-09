@@ -6,8 +6,8 @@
  * - app-user-auth：bind-invitation 固定返回停用提示，不读请求、不查库；定时任务 _timing 不再刷新免费观看次数；其余路由不变。
  * - app-bluetu-pay：orders-vip、orders-vip-v3 返回停止开通会员的提示，code 保持 1（旧版 App 只在 code 为 1 时 toast），不查库；
  *   付款补发与金币相关路由不变。
- * - app-photo-baidu 首页文件列表：首次加载（last_id 为 "0"）时首项公告换成新版上线海报，推荐页宽高为海报原图 1080×1460，
- *   到北京时间 2027-12-31 23:59:59 停止显示。
+ * - app-photo-baidu 首页文件列表（LEGACYEOL-1 更新）：首次加载（last_id 为 "0"）时最前面依次是停用通知、安装教程两张海报，
+ *   推荐页宽高与海报原图一致（1080×1790、1080×1799），三种取数方式都插入；到北京时间 2027-12-31 23:59:59 停止显示。
  * - 播放（play-url-m3u8）原有的非会员免费次数用例已由 LEGACYPLAY-1 取代：非会员不再放行，见 legacyplay-1-paid-play.test.js。
  *
  * 数据库集合与请求信息一旦被访问就抛错，用来证明停用后的接口既不读请求、也不查库；首页文件列表用内存假库。
@@ -15,13 +15,26 @@
 'use strict'
 
 const assert = require('assert')
+const fs = require('fs')
 const path = require('path')
 const Module = require('module')
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 const FUNCTIONS = path.join(PROJECT_ROOT, 'uniCloud-aliyun/cloudfunctions')
 
-const POSTER_URL = 'https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_new_app_notice.webp'
+const UPLOADS = 'https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/'
+/** 首页最前面的两张海报，按显示顺序。 */
+const NOTICES = [
+	{ _id: '00000111112222233333', url: UPLOADS + 'legacy_eol_notice.webp', size: ['1080', '1790'], title: '旧版停用通知，点开看怎么换新版' },
+	{ _id: '00000555552222233333', url: UPLOADS + 'legacy_install_help.webp', size: ['1080', '1799'], title: '装不上新版？点开看怎么装' }
+]
+const NOTICE_IDS = NOTICES.map((notice) => notice._id)
+/** 公告到期或翻页时，每种取数方式应返回的完整 _id 列表（假库只有一个文件）；键必须与云函数 switch 的 case 一一对应。 */
+const LIST_WITHOUT_NOTICE = {
+	randomSample: ['file-1'],
+	createTime: ['file-1'],
+	createTimeGroupStick: ['stickyHeader_file-1', 'file-1']
+}
 const NOTICE_END = Date.parse('2027-12-31T23:59:59+08:00')
 
 const accessed = []
@@ -64,30 +77,35 @@ const userAuthLogin = require(path.join(FUNCTIONS, 'app-user-auth/module/login/i
 const userAuthUser = require(path.join(FUNCTIONS, 'app-user-auth/module/user/index.js'))
 const pay = require(path.join(FUNCTIONS, 'app-bluetu-pay/index.obj.js'))
 const payOrders = require(path.join(FUNCTIONS, 'app-bluetu-pay/module/pay-orders/index.js'))
-const categoryFiles = require(path.join(FUNCTIONS, 'app-photo-baidu/module/file/category-files.js'))
+const CATEGORY_FILES = path.join(FUNCTIONS, 'app-photo-baidu/module/file/category-files.js')
+const categoryFiles = require(CATEGORY_FILES)
 Module._load = originalLoad
 
-/** 首页随机推荐用到的假库：m3u8 记录 → 文件 → 视频拼图，各一条。 */
+/**
+ * 首页文件列表用到的假库，查询条件一律忽略：随机推荐走 m3u8 记录 → 文件 → 视频拼图；
+ * 按时间取数直接查文件，并读 system-app-config 的封面类型。每个集合各一条记录。
+ */
 function createPhotoDatabase() {
 	const file = {
-		_id: 'file-1', fsid: 111, album_id: 'album-1', category: 1, file_type: 'video',
+		_id: 'file-1', fsid: 111, album_id: 'album-1', category: 1, file_type: 'video', ctime: 1700000000,
 		thumburl: ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
 		extra_info: { width: '1920', height: '1080' }, duration_format: '01:00'
 	}
 	const chain = (data) => {
 		const query = { end: async () => ({ data }), get: async () => ({ data }) }
-		for (const name of ['match', 'sample', 'sort', 'limit', 'where']) query[name] = () => query
+		for (const name of ['match', 'sample', 'sort', 'limit', 'where', 'field', 'orderBy']) query[name] = () => query
 		return query
 	}
 	const rows = {
 		'yike-album-files-m3u8file': [{ fsid: 111 }],
 		'yike-album-files': [file],
-		'yike-video-puzzle': []
+		'yike-video-puzzle': [],
+		'system-app-config': [{ app_file_cover_type: 0 }]
 	}
 	return {
 		collection: (name) => {
 			if (!(name in rows)) throw new Error(`不应访问 collection(${name})`)
-			return { aggregate: () => chain(rows[name]), where: () => chain(rows[name]) }
+			return { aggregate: () => chain(rows[name]), where: () => chain(rows[name]), get: async () => ({ data: rows[name] }) }
 		},
 		command: { gt: (value) => ({ $gt: value }), in: (value) => ({ $in: value }) }
 	}
@@ -156,34 +174,80 @@ test('app-bluetu-pay 其余路由不变：已付订单补发与金币下单照�
 	assert.strictEqual(pay['orders-coins'], payOrders.createCoinOrder)
 })
 
-test('首页公告：首次加载的首项换成新版上线海报，推荐页宽高为 1080×1460', async () => {
+/** 核对列表最前面的两张海报：图片地址、类别、宽高与标题（宽高、标题只有随机推荐才改）。 */
+function assertNotices(list, fetchMethod) {
+	NOTICES.forEach((expected, index) => {
+		const notice = list[index]
+		const label = `${fetchMethod} 第 ${index + 1} 张`
+		assert.strictEqual(notice._id, expected._id, label)
+		assert.strictEqual(notice.thumburl, expected.url, label)
+		assert.strictEqual(notice.thumburl_persistent, expected.url, label)
+		assert.strictEqual(notice.category, 3, `${label}：公告应按图片显示，不出现播放按钮`)
+		assert.strictEqual(notice.file_type, 'image', label)
+		assert.strictEqual(notice.album_id, '0', label)
+		if (fetchMethod === 'randomSample') {
+			assert.deepStrictEqual([notice.extra_info.width, notice.extra_info.height], expected.size, label)
+			assert.strictEqual(notice.album_info.person_info.name, expected.title, label)
+			assert.strictEqual(notice.album_info.title, expected.title, label)
+		} else {
+			assert.strictEqual(notice.album_info, undefined, `${label}：按时间取数的结果没有 album_info，不应补出来`)
+		}
+	})
+}
+
+test('首页公告：推荐页首次加载最前面依次是停用通知和安装教程，宽高与海报原图一致', async () => {
 	fakeDatabase = createPhotoDatabase()
 	try {
 		const res = await homeFiles({ now: NOTICE_END - 1 })
 		assert.strictEqual(res.code, 200, JSON.stringify(res))
-		const [notice, first] = res.data.list
-		assert.strictEqual(res.data.list.length, 2)
-		assert.strictEqual(notice.thumburl, POSTER_URL)
-		assert.strictEqual(notice.thumburl_persistent, POSTER_URL)
-		assert.deepStrictEqual([notice.extra_info.width, notice.extra_info.height], ['1080', '1460'])
-		assert.strictEqual(notice.category, 3, '公告应按图片显示，不出现播放按钮')
-		assert.strictEqual(notice.album_info.title, '临时公告')
-		assert.strictEqual(first._id, 'file-1', '公告之后是正常的文件列表')
+		assert.deepStrictEqual(res.data.list.map((item) => item._id), [...NOTICE_IDS, 'file-1'])
+		assert.strictEqual(res.data.total, 3)
+		assertNotices(res.data.list, 'randomSample')
+		const first = res.data.list[2]
 		assert.deepStrictEqual([first.extra_info.width, first.extra_info.height], ['1920', '1080'], '复制公告不应改动原文件数据')
+		assert.strictEqual(first.album_info.person_info.name, '', '原文件标题保持为空')
 	} finally {
 		fakeDatabase = null
 	}
 })
 
-test('首页公告：到北京时间 2027-12-31 23:59:59 起不再显示；翻页（last_id 非 "0"）也不显示', async () => {
+test('首页公告：视频/图片页（createTimeGroupStick）与 createTime 首次加载同样插入两张，原有日期分组不变', async () => {
 	fakeDatabase = createPhotoDatabase()
 	try {
-		for (const now of [NOTICE_END, NOTICE_END + 1]) {
-			const res = await homeFiles({ now })
-			assert.deepStrictEqual(res.data.list.map((item) => item._id), ['file-1'], `now=${now}`)
+		const grouped = await homeFiles({ fetchMethod: 'createTimeGroupStick', now: NOTICE_END - 1 })
+		assert.strictEqual(grouped.code, 200, JSON.stringify(grouped))
+		assert.deepStrictEqual(grouped.data.list.map((item) => item._id), [...NOTICE_IDS, 'stickyHeader_file-1', 'file-1'])
+		assertNotices(grouped.data.list, 'createTimeGroupStick')
+		const header = grouped.data.list[2]
+		assert.deepStrictEqual([header.file_type, header.category], ['stickyHeader', 999], '公告从日期分组项复制，不应改动分组项本身')
+
+		const byTime = await homeFiles({ fetchMethod: 'createTime', now: NOTICE_END - 1 })
+		assert.strictEqual(byTime.code, 200, JSON.stringify(byTime))
+		assert.deepStrictEqual(byTime.data.list.map((item) => item._id), [...NOTICE_IDS, 'file-1'])
+		assertNotices(byTime.data.list, 'createTime')
+		assert.strictEqual(byTime.data.list[2].category, 1, '原文件类别不变')
+	} finally {
+		fakeDatabase = null
+	}
+})
+
+test('首页公告：三种取数方式到北京时间 2027-12-31 23:59:59 起都不再显示；翻页（last_id 非 "0"）也不显示', async () => {
+	fakeDatabase = createPhotoDatabase()
+	try {
+		const switchCases = [...fs.readFileSync(CATEGORY_FILES, 'utf8').matchAll(/case "(\w+)":/g)].map((match) => match[1])
+		assert.deepStrictEqual(Object.keys(LIST_WITHOUT_NOTICE).sort(), switchCases.sort(), '云函数的取数方式有增减，公告用例要跟着补')
+		const cases = [
+			{ now: NOTICE_END, last_id: '0' },
+			{ now: NOTICE_END + 1, last_id: '0' },
+			{ now: NOTICE_END - 1, last_id: 'file-0' }
+		]
+		for (const [fetchMethod, expected] of Object.entries(LIST_WITHOUT_NOTICE)) {
+			for (const { now, last_id } of cases) {
+				const res = await homeFiles({ fetchMethod, last_id, now })
+				assert.strictEqual(res.code, 200, JSON.stringify(res))
+				assert.deepStrictEqual(res.data.list.map((item) => item._id), expected, `${fetchMethod} now=${now} last_id=${last_id}`)
+			}
 		}
-		const nextPage = await homeFiles({ last_id: 'file-0', now: NOTICE_END - 1 })
-		assert.deepStrictEqual(nextPage.data.list.map((item) => item._id), ['file-1'])
 	} finally {
 		fakeDatabase = null
 	}
