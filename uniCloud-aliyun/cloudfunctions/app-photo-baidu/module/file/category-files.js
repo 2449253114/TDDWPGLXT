@@ -114,59 +114,40 @@ module.exports = async function() {
 		
 		// 检查当前时间是否早于接口启用时间
 		if (currentTime < activationTime) {
-			// 第一个临时数据：旧版停用通知（2027-09-30 起旧版不能用，提醒换新版）
-			let temporaryData = JSON.parse(JSON.stringify(result.data[0])) // 深度拷贝一个
-			temporaryData._id = "00000111112222233333"
-			temporaryData.album_id = "0"
-			temporaryData.fsid = 00000111112222233333
-			// 这里的thumburl已经是处理后的String类型，不是数组类型
-			// temporaryData.thumburl =
-			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
-			// temporaryData.thumburl_persistent =
-			// 	"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/临时公告5.png"
-			// 停用通知海报（1080×1790，WebP）与下面的安装教程海报：上线前在旧空间云存储的 shoudong-uploads 目录下按文件名手动上传，
-			// 核对地址能打开后再上传本云函数。换新文件名是为了避开 CDN 缓存；上一版海报 legacy_new_app_notice.webp 留在云存储，不删
-			temporaryData.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_eol_notice.webp"
-			temporaryData.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_eol_notice.webp"
-			temporaryData.category = 3 // 类型为3就不会显示 开始播放按钮 了
-			temporaryData.file_type = "image"
-			temporaryData.create_time = currentTime
-			temporaryData.ctime = Math.floor(currentTime / 1000) 
-			if (fetchMethod == "randomSample") {
-				// person_info.name 是推荐页卡片标题，album_info.title 在点头像进入的相册历史里显示
-				temporaryData.album_info.title = "旧版停用通知，点开看怎么换新版";
-				temporaryData.album_info.person_info.name = "旧版停用通知，点开看怎么换新版";
-				// 与海报原图尺寸一致，App 按 width / height 计算卡片宽高比
-				temporaryData.extra_info.height = "1790";
-				temporaryData.extra_info.width = "1080";
-				temporaryData.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
-			}
-			
-			// 第二个临时数据：安装教程（装不上新版怎么办），排在停用通知后面，停用通知海报页脚写的是“看下一张”
-			let temporaryData2 = JSON.parse(JSON.stringify(result.data[0])) // 深度拷贝一个
-			temporaryData2._id = "00000555552222233333"
-			temporaryData2.album_id = "0"
-			temporaryData2.fsid = 00000555552222233333
-			// 安装教程海报（1080×1799，WebP），上传方式同上
-			temporaryData2.thumburl =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_install_help.webp"
-			temporaryData2.thumburl_persistent =
-				"https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/legacy_install_help.webp"
-			temporaryData2.category = 3 // 类型为3就不会显示 开始播放按钮 了
-			temporaryData2.file_type = "image"
-			temporaryData2.create_time = currentTime
-			temporaryData2.ctime = Math.floor(currentTime / 1000) 
-			if (fetchMethod == "randomSample") {
-				temporaryData2.album_info.title = "装不上新版？点开看怎么装";
-				temporaryData2.album_info.person_info.name = "装不上新版？点开看怎么装";
-				temporaryData2.extra_info.height = "1799";
-				temporaryData2.extra_info.width = "1080";
-				temporaryData2.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
-			}
-			
-			result.data = [temporaryData, temporaryData2, ...result.data]
+			// 首页最前面的海报，按显示顺序。图片先在旧空间云存储的 shoudong-uploads 目录下按文件名手动上传，核对地址能打开后再上传本云函数。
+			// 换内容一律换新文件名（CDN 对图片缓存 30 天），旧图留在云存储，不删。height 与海报原图一致（宽都是 1080），推荐页按它算卡片比例
+			const posters = [
+				// 还在用旧版的多半不是会员，在旧版里已经播不了，告诉他们新版有整部免费的剧；部数画在图上，变了要换图
+				{ _id: "00000333332222233333", fsid: 00000333332222233333, file: "legacy_new_version_1300.webp", height: "1790", title: "新版有 8 部剧整部免费看，点开看" },
+				// 旧版停用通知（2027-09-30 起旧版不能用，提醒换新版）；海报页脚写的是“看下一张”，后面要紧跟安装教程
+				{ _id: "00000111112222233333", fsid: 00000111112222233333, file: "legacy_eol_notice.webp", height: "1790", title: "旧版停用通知，点开看怎么换新版" },
+				// 安装教程（装不上新版怎么办）
+				{ _id: "00000555552222233333", fsid: 00000555552222233333, file: "legacy_install_help.webp", height: "1799", title: "装不上新版？点开看怎么装" }
+			].map((poster) => {
+				const url = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/" + poster.file
+				const item = JSON.parse(JSON.stringify(result.data[0])) // 深度拷贝一个，其余字段沿用真实文件的
+				item._id = poster._id
+				item.album_id = "0"
+				item.fsid = poster.fsid
+				// 这里的 thumburl 已经是处理后的 String 类型，不是数组类型
+				item.thumburl = url
+				item.thumburl_persistent = url
+				item.category = 3 // 类型为3就不会显示 开始播放按钮 了
+				item.file_type = "image"
+				item.create_time = currentTime
+				item.ctime = Math.floor(currentTime / 1000)
+				if (fetchMethod == "randomSample") {
+					// person_info.name 是推荐页卡片标题，album_info.title 在点头像进入的相册历史里显示
+					item.album_info.title = poster.title
+					item.album_info.person_info.name = poster.title
+					item.album_info.person_info.avatarurl = "https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/810a61c3bcb5f7452b3763d8d1bb6112-180.jpg"
+					item.extra_info.width = "1080"
+					item.extra_info.height = poster.height
+				}
+				return item
+			})
+
+			result.data = [...posters, ...result.data]
 		}
 		
 	}

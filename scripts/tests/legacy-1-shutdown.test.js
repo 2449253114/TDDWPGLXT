@@ -6,8 +6,8 @@
  * - app-user-auth：bind-invitation 固定返回停用提示，不读请求、不查库；定时任务 _timing 不再刷新免费观看次数；其余路由不变。
  * - app-bluetu-pay：orders-vip、orders-vip-v3 返回停止开通会员的提示，code 保持 1（旧版 App 只在 code 为 1 时 toast），不查库；
  *   付款补发与金币相关路由不变。
- * - app-photo-baidu 首页文件列表（LEGACYEOL-1 更新）：首次加载（last_id 为 "0"）时最前面依次是停用通知、安装教程两张海报，
- *   推荐页宽高与海报原图一致（1080×1790、1080×1799），三种取数方式都插入；到北京时间 2027-12-31 23:59:59 停止显示。
+ * - app-photo-baidu 首页文件列表：首次加载（last_id 为 "0"）时最前面依次是新版免费剧、停用通知、安装教程三张海报，
+ *   推荐页宽高与海报原图一致，三种取数方式都插入；到北京时间 2027-12-31 23:59:59 停止显示。
  * - 播放（play-url-m3u8）原有的非会员免费次数用例已由 LEGACYPLAY-1 取代：非会员不再放行，见 legacyplay-1-paid-play.test.js。
  *
  * 数据库集合与请求信息一旦被访问就抛错，用来证明停用后的接口既不读请求、也不查库；首页文件列表用内存假库。
@@ -23,8 +23,9 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 const FUNCTIONS = path.join(PROJECT_ROOT, 'uniCloud-aliyun/cloudfunctions')
 
 const UPLOADS = 'https://mp-9909fa0f-9b68-46fb-afbb-997488dc33b3.cdn.bspapp.com/shoudong-uploads/'
-/** 首页最前面的两张海报，按显示顺序。 */
+/** 首页最前面的海报，按显示顺序。 */
 const NOTICES = [
+	{ _id: '00000333332222233333', url: UPLOADS + 'legacy_new_version_1300.webp', size: ['1080', '1790'], title: '新版有 8 部剧整部免费看，点开看' },
 	{ _id: '00000111112222233333', url: UPLOADS + 'legacy_eol_notice.webp', size: ['1080', '1790'], title: '旧版停用通知，点开看怎么换新版' },
 	{ _id: '00000555552222233333', url: UPLOADS + 'legacy_install_help.webp', size: ['1080', '1799'], title: '装不上新版？点开看怎么装' }
 ]
@@ -174,7 +175,7 @@ test('app-bluetu-pay 其余路由不变：已付订单补发与金币下单照�
 	assert.strictEqual(pay['orders-coins'], payOrders.createCoinOrder)
 })
 
-/** 核对列表最前面的两张海报：图片地址、类别、宽高与标题（宽高、标题只有随机推荐才改）。 */
+/** 核对列表最前面的海报：图片地址、类别、宽高与标题（宽高、标题只有随机推荐才改）。 */
 function assertNotices(list, fetchMethod) {
 	NOTICES.forEach((expected, index) => {
 		const notice = list[index]
@@ -195,15 +196,15 @@ function assertNotices(list, fetchMethod) {
 	})
 }
 
-test('首页公告：推荐页首次加载最前面依次是停用通知和安装教程，宽高与海报原图一致', async () => {
+test('首页公告：推荐页首次加载最前面依次是新版免费剧、停用通知和安装教程，宽高与海报原图一致', async () => {
 	fakeDatabase = createPhotoDatabase()
 	try {
 		const res = await homeFiles({ now: NOTICE_END - 1 })
 		assert.strictEqual(res.code, 200, JSON.stringify(res))
 		assert.deepStrictEqual(res.data.list.map((item) => item._id), [...NOTICE_IDS, 'file-1'])
-		assert.strictEqual(res.data.total, 3)
+		assert.strictEqual(res.data.total, NOTICES.length + 1)
 		assertNotices(res.data.list, 'randomSample')
-		const first = res.data.list[2]
+		const first = res.data.list[NOTICES.length]
 		assert.deepStrictEqual([first.extra_info.width, first.extra_info.height], ['1920', '1080'], '复制公告不应改动原文件数据')
 		assert.strictEqual(first.album_info.person_info.name, '', '原文件标题保持为空')
 	} finally {
@@ -211,21 +212,21 @@ test('首页公告：推荐页首次加载最前面依次是停用通知和安�
 	}
 })
 
-test('首页公告：视频/图片页（createTimeGroupStick）与 createTime 首次加载同样插入两张，原有日期分组不变', async () => {
+test('首页公告：视频/图片页（createTimeGroupStick）与 createTime 首次加载同样插入，原有日期分组不变', async () => {
 	fakeDatabase = createPhotoDatabase()
 	try {
 		const grouped = await homeFiles({ fetchMethod: 'createTimeGroupStick', now: NOTICE_END - 1 })
 		assert.strictEqual(grouped.code, 200, JSON.stringify(grouped))
 		assert.deepStrictEqual(grouped.data.list.map((item) => item._id), [...NOTICE_IDS, 'stickyHeader_file-1', 'file-1'])
 		assertNotices(grouped.data.list, 'createTimeGroupStick')
-		const header = grouped.data.list[2]
+		const header = grouped.data.list[NOTICES.length]
 		assert.deepStrictEqual([header.file_type, header.category], ['stickyHeader', 999], '公告从日期分组项复制，不应改动分组项本身')
 
 		const byTime = await homeFiles({ fetchMethod: 'createTime', now: NOTICE_END - 1 })
 		assert.strictEqual(byTime.code, 200, JSON.stringify(byTime))
 		assert.deepStrictEqual(byTime.data.list.map((item) => item._id), [...NOTICE_IDS, 'file-1'])
 		assertNotices(byTime.data.list, 'createTime')
-		assert.strictEqual(byTime.data.list[2].category, 1, '原文件类别不变')
+		assert.strictEqual(byTime.data.list[NOTICES.length].category, 1, '原文件类别不变')
 	} finally {
 		fakeDatabase = null
 	}
